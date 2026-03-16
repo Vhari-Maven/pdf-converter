@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import re
 import sys
+import tempfile
+import urllib.request
 from pathlib import Path
+from urllib.parse import urlparse
 
 import pymupdf
 
@@ -163,9 +166,31 @@ def extract_pdf_to_markdown(pdf_path: Path, output_path: Path) -> None:
     print(f"Wrote {output_path} ({output_path.stat().st_size:,} bytes)")
 
 
+def _is_url(arg: str) -> bool:
+    parsed = urlparse(arg)
+    return parsed.scheme in ("http", "https")
+
+
+def _download_pdf(url: str) -> Path:
+    parsed = urlparse(url)
+    filename = Path(parsed.path).name or "download.pdf"
+    if not filename.lower().endswith(".pdf"):
+        filename += ".pdf"
+    tmp_dir = Path(tempfile.mkdtemp())
+    dest = tmp_dir / filename
+    print(f"Downloading {url} ...")
+    urllib.request.urlretrieve(url, dest)
+    print(f"Saved to {dest} ({dest.stat().st_size:,} bytes)")
+    return dest
+
+
 def main():
     if len(sys.argv) > 1:
-        pdf_path = Path(sys.argv[1]).resolve()
+        arg = sys.argv[1]
+        if _is_url(arg):
+            pdf_path = _download_pdf(arg)
+        else:
+            pdf_path = Path(arg).resolve()
     else:
         pdf_path = Path(__file__).parent / "Lease_Document.pdf"
 
